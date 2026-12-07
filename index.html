@@ -1,0 +1,398 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FitQuote Pro — Gym Equipment Quotation Generator</title>
+  <link rel="stylesheet" href="styles.css" />
+  <script src="lib/html2canvas.min.js" defer></script>
+  <script src="lib/jspdf.umd.min.js" defer></script>
+  <script src="utils.js" defer></script>
+  <script src="data.js" defer></script>
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Header -->
+    <header class="topbar">
+      <div class="topbar-brand">
+        <div class="brand-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M6.5 6.5v11M17.5 6.5v11M3 9v6M21 9v6M6.5 12h11" />
+          </svg>
+        </div>
+        <div>
+          <h1 class="brand-title">FitQuote Pro</h1>
+          <p class="brand-subtitle">Gym Equipment Quotation Studio</p>
+        </div>
+      </div>
+
+      <nav class="topbar-nav" aria-label="Primary actions">
+        <button type="button" class="nav-btn" id="btn-new-quote" title="Start a fresh quotation">
+          <span class="nav-icon">+</span> New Quote
+        </button>
+        <button type="button" class="nav-btn" id="btn-open-catalog">
+          Catalog <span class="badge" id="catalog-count-badge">9</span>
+        </button>
+        <button type="button" class="nav-btn" id="btn-open-history">
+          History <span class="badge" id="history-count-badge">0</span>
+        </button>
+        <button type="button" class="nav-btn" id="btn-open-settings">
+          Company Settings
+        </button>
+      </nav>
+    </header>
+
+    <!-- Mobile View Switcher -->
+    <div class="mobile-tabs" role="tablist" aria-label="Editor and preview switch">
+      <button type="button" class="mobile-tab active" data-view="editor" role="tab" aria-selected="true">
+        Edit Quotation
+      </button>
+      <button type="button" class="mobile-tab" data-view="preview" role="tab" aria-selected="false">
+        Live Preview &amp; PDF
+      </button>
+    </div>
+
+    <!-- Main Split Workspace -->
+    <main class="workspace" data-active-view="editor">
+      <!-- Left Column: Quotation Form -->
+      <section class="editor-pane" aria-label="Quotation form">
+        <!-- Quote Meta Card -->
+        <div class="card">
+          <div class="card-header">
+            <h2>Quotation Details</h2>
+            <span class="status-pill" id="editing-status-pill">Draft</span>
+          </div>
+          <div class="grid-3">
+            <div class="field">
+              <label for="quote-number">Quotation No.</label>
+              <input type="text" id="quote-number" placeholder="QT-2026-001" />
+            </div>
+            <div class="field">
+              <label for="quote-date">Date</label>
+              <input type="date" id="quote-date" />
+            </div>
+            <div class="field">
+              <label for="quote-validity">Validity (Days)</label>
+              <input type="number" id="quote-validity" min="1" max="365" value="15" />
+            </div>
+          </div>
+        </div>
+
+        <!-- Customer Card -->
+        <div class="card">
+          <div class="card-header">
+            <h2>Customer Details</h2>
+            <span class="tax-mode-pill" id="tax-mode-pill">Intra-State (CGST + SGST)</span>
+          </div>
+          <div class="grid-2">
+            <div class="field">
+              <label for="cust-name">Contact Person Name</label>
+              <input type="text" id="cust-name" placeholder="e.g. Rahul Sharma" />
+            </div>
+            <div class="field">
+              <label for="cust-company">Gym / Company Name</label>
+              <input type="text" id="cust-company" placeholder="e.g. Apex Fitness Studio" />
+            </div>
+            <div class="field">
+              <label for="cust-phone">Phone / WhatsApp</label>
+              <input type="tel" id="cust-phone" placeholder="e.g. 9876543210" />
+            </div>
+            <div class="field">
+              <label for="cust-gstin">Customer GSTIN <span class="muted">(Optional)</span></label>
+              <input type="text" id="cust-gstin" maxlength="15" placeholder="e.g. 27AABCU9603R1ZM" style="text-transform: uppercase;" />
+            </div>
+            <div class="field">
+              <label for="cust-state">State (Place of Supply)</label>
+              <select id="cust-state"></select>
+            </div>
+            <div class="field">
+              <label for="cust-address">Address</label>
+              <textarea id="cust-address" rows="2" placeholder="Street, City, PIN Code"></textarea>
+            </div>
+          </div>
+        </div>
+
+        <!-- Equipment Items Table Card -->
+        <div class="card">
+          <div class="card-header">
+            <h2>Equipment &amp; Line Items</h2>
+            <button type="button" class="btn btn-primary btn-sm" id="btn-add-item">
+              + Add Item
+            </button>
+          </div>
+
+          <div class="items-card-list" id="items-tbody"></div>
+
+          <div class="items-actions-footer">
+            <button type="button" class="btn btn-ghost btn-sm" id="btn-add-item-bottom">+ Add Another Row</button>
+            <button type="button" class="btn btn-ghost btn-sm" id="btn-manage-catalog-inline">Manage Product Catalog</button>
+          </div>
+        </div>
+
+        <!-- Extra Charges & Totals Card -->
+        <div class="card">
+          <div class="card-header">
+            <h2>Extra Charges &amp; Tax Summary</h2>
+          </div>
+          <div class="grid-3">
+            <div class="field">
+              <label for="charge-transport">Transport Charges (₹)</label>
+              <input type="number" id="charge-transport" min="0" step="100" value="0" />
+            </div>
+            <div class="field">
+              <label for="charge-installation">Installation Charges (₹)</label>
+              <input type="number" id="charge-installation" min="0" step="100" value="0" />
+            </div>
+            <div class="field">
+              <label for="charge-extra-gst">GST on Extra Charges</label>
+              <select id="charge-extra-gst">
+                <option value="18" selected>18% GST</option>
+                <option value="12">12% GST</option>
+                <option value="5">5% GST</option>
+                <option value="0">0% (Exempt / Included)</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="calc-summary-box" id="editor-calc-summary"></div>
+        </div>
+
+        <!-- Terms & Conditions Card -->
+        <div class="card">
+          <div class="card-header">
+            <h2>Terms &amp; Conditions</h2>
+            <button type="button" class="btn btn-ghost btn-sm" id="btn-reset-terms">Reset Defaults</button>
+          </div>
+          <div class="terms-grid">
+            <div class="field">
+              <label for="term-warranty">Warranty</label>
+              <input type="text" id="term-warranty" />
+            </div>
+            <div class="field">
+              <label for="term-delivery">Delivery Time</label>
+              <input type="text" id="term-delivery" />
+            </div>
+            <div class="field">
+              <label for="term-payment">Payment Terms</label>
+              <input type="text" id="term-payment" />
+            </div>
+            <div class="field">
+              <label for="term-installation">Installation</label>
+              <input type="text" id="term-installation" />
+            </div>
+            <div class="field">
+              <label for="term-validity">Validity</label>
+              <input type="text" id="term-validity" />
+            </div>
+          </div>
+        </div>
+
+        <!-- Bottom Action Bar -->
+        <div class="editor-bottom-actions">
+          <button type="button" class="btn btn-secondary" id="btn-save-quote">Save Quotation</button>
+          <button type="button" class="btn btn-whatsapp" id="btn-whatsapp-editor">Share on WhatsApp</button>
+          <button type="button" class="btn btn-primary" id="btn-pdf-editor">Download PDF</button>
+        </div>
+      </section>
+
+      <!-- Right Column: Live A4 Quotation Preview -->
+      <section class="preview-pane" aria-label="Live quotation preview">
+        <div class="preview-toolbar">
+          <div class="preview-toolbar-left">
+            <span class="live-dot"></span>
+            <span>Live A4 Preview</span>
+          </div>
+          <div class="preview-toolbar-actions">
+            <button type="button" class="btn btn-secondary btn-sm" id="btn-save-quote-top">Save</button>
+            <button type="button" class="btn btn-whatsapp btn-sm" id="btn-whatsapp-top">WhatsApp</button>
+            <button type="button" class="btn btn-primary btn-sm" id="btn-pdf-top">Download PDF</button>
+          </div>
+        </div>
+
+        <div class="preview-scroll-area" id="preview-scroll-area">
+          <div class="preview-scale-wrapper" id="preview-scale-wrapper">
+            <div class="a4-paper" id="quotation-paper"></div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Company Settings Modal -->
+  <div class="modal-backdrop" id="modal-settings" hidden>
+    <div class="modal modal-lg" role="dialog" aria-modal="true" aria-labelledby="settings-title">
+      <div class="modal-header">
+        <div>
+          <h2 id="settings-title">Company Settings</h2>
+          <p class="modal-subtitle">Saved automatically in your browser. Appears on all quotations and PDFs.</p>
+        </div>
+        <button type="button" class="modal-close" data-close="modal-settings" aria-label="Close">&times;</button>
+      </div>
+      <form id="form-company-settings" class="modal-body">
+        <div class="logo-upload-row">
+          <div class="logo-preview-box" id="settings-logo-preview">
+            <span>No Logo</span>
+          </div>
+          <div class="logo-upload-controls">
+            <label class="btn btn-secondary btn-sm" for="comp-logo-input">Upload Company Logo</label>
+            <input type="file" id="comp-logo-input" accept="image/*" hidden />
+            <button type="button" class="btn btn-ghost btn-sm" id="btn-remove-logo">Remove Logo</button>
+            <p class="hint">Recommended: PNG or JPG with transparent/white background (max 1 MB).</p>
+          </div>
+        </div>
+
+        <div class="grid-2">
+          <div class="field">
+            <label for="comp-name">Company Name</label>
+            <input type="text" id="comp-name" required />
+          </div>
+          <div class="field">
+            <label for="comp-tagline">Tagline / Subheading</label>
+            <input type="text" id="comp-tagline" placeholder="Commercial & Home Fitness Solutions" />
+          </div>
+          <div class="field">
+            <label for="comp-phone">Phone</label>
+            <input type="text" id="comp-phone" required />
+          </div>
+          <div class="field">
+            <label for="comp-email">Email</label>
+            <input type="email" id="comp-email" required />
+          </div>
+          <div class="field">
+            <label for="comp-gstin">Company GSTIN</label>
+            <input type="text" id="comp-gstin" maxlength="15" style="text-transform: uppercase;" />
+          </div>
+          <div class="field">
+            <label for="comp-state">Company State</label>
+            <select id="comp-state"></select>
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="comp-address">Company Address</label>
+          <textarea id="comp-address" rows="2" required></textarea>
+        </div>
+
+        <h3 class="section-divider-title">Bank Details (For Quotation Footer)</h3>
+        <div class="grid-2">
+          <div class="field">
+            <label for="comp-bank-name">Bank Name</label>
+            <input type="text" id="comp-bank-name" />
+          </div>
+          <div class="field">
+            <label for="comp-bank-ac">Account Number</label>
+            <input type="text" id="comp-bank-ac" />
+          </div>
+          <div class="field">
+            <label for="comp-bank-ifsc">IFSC Code</label>
+            <input type="text" id="comp-bank-ifsc" style="text-transform: uppercase;" />
+          </div>
+          <div class="field">
+            <label for="comp-bank-branch">Branch &amp; Account Type</label>
+            <input type="text" id="comp-bank-branch" />
+          </div>
+          <div class="field">
+            <label for="comp-signatory">Authorized Signatory Label</label>
+            <input type="text" id="comp-signatory" placeholder="Authorized Signatory" />
+          </div>
+        </div>
+
+        <div class="modal-footer">
+          <button type="button" class="btn btn-ghost" data-close="modal-settings">Cancel</button>
+          <button type="submit" class="btn btn-primary">Save Company Settings</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Product Catalog Modal -->
+  <div class="modal-backdrop" id="modal-catalog" hidden>
+    <div class="modal modal-xl" role="dialog" aria-modal="true" aria-labelledby="catalog-title">
+      <div class="modal-header">
+        <div>
+          <h2 id="catalog-title">Gym Equipment Product Catalog</h2>
+          <p class="modal-subtitle">Add, edit, or delete products. Selecting a product in any quotation row auto-fills details.</p>
+        </div>
+        <button type="button" class="modal-close" data-close="modal-catalog" aria-label="Close">&times;</button>
+      </div>
+      <div class="modal-body">
+        <form id="form-catalog-item" class="catalog-form-card">
+          <input type="hidden" id="cat-edit-id" />
+          <div class="catalog-form-grid">
+            <div class="field">
+              <label for="cat-name">Product Name</label>
+              <input type="text" id="cat-name" placeholder="e.g. Olympic Barbell 20 kg" required />
+            </div>
+            <div class="field">
+              <label for="cat-hsn">HSN Code</label>
+              <input type="text" id="cat-hsn" value="95069190" required />
+            </div>
+            <div class="field">
+              <label for="cat-rate">Default Rate (₹)</label>
+              <input type="number" id="cat-rate" min="0" step="1" required />
+            </div>
+            <div class="field">
+              <label for="cat-gst">GST %</label>
+              <input type="number" id="cat-gst" min="0" max="28" value="18" required />
+            </div>
+          </div>
+          <div class="catalog-form-bottom">
+            <div class="field" style="flex: 1;">
+              <label for="cat-desc">Default Description / Specs</label>
+              <input type="text" id="cat-desc" placeholder="Specs, capacity, warranty note..." />
+            </div>
+            <div class="catalog-form-btns">
+              <button type="button" class="btn btn-ghost btn-sm" id="btn-cat-cancel-edit" hidden>Cancel Edit</button>
+              <button type="submit" class="btn btn-primary btn-sm" id="btn-cat-submit">Add Product</button>
+            </div>
+          </div>
+        </form>
+
+        <div class="catalog-toolbar">
+          <input type="search" id="catalog-search" placeholder="Search products by name, specs, or HSN..." />
+          <button type="button" class="btn btn-ghost btn-sm" id="btn-reset-catalog">Restore Defaults</button>
+        </div>
+
+        <div class="catalog-list-wrapper">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Product Name</th>
+                <th>Description</th>
+                <th>HSN</th>
+                <th style="text-align: right;">Rate (₹)</th>
+                <th style="text-align: center;">GST</th>
+                <th style="text-align: right;">Actions</th>
+              </tr>
+            </thead>
+            <tbody id="catalog-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Quotation History Modal -->
+  <div class="modal-backdrop" id="modal-history" hidden>
+    <div class="modal modal-xl" role="dialog" aria-modal="true" aria-labelledby="history-title">
+      <div class="modal-header">
+        <div>
+          <h2 id="history-title">Saved Quotations History</h2>
+          <p class="modal-subtitle">Search, reload to edit, duplicate with a new quote number, or delete past quotations.</p>
+        </div>
+        <button type="button" class="modal-close" data-close="modal-history" aria-label="Close">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div class="catalog-toolbar">
+          <input type="search" id="history-search" placeholder="Search by quotation #, customer name, gym name, or phone..." />
+        </div>
+        <div id="history-list" class="history-list"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Container -->
+  <div class="toast-container" id="toast-container" aria-live="polite"></div>
+</body>
+</html>
